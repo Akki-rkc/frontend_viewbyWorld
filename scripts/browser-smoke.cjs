@@ -1,0 +1,83 @@
+const { chromium } = require('playwright');
+const path = require('node:path');
+const fs = require('node:fs');
+(async () => {
+  const browser = await chromium.launch({executablePath:process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});
+  const page=await browser.newPage({viewport:{width:1440,height:960},acceptDownloads:true});
+  const errors=[];
+  page.on('pageerror', e=>errors.push(e.message));
+  const root=path.resolve(__dirname,'..','evidence');
+  const screenshot=async(name)=>{await page.evaluate(async()=>{await Promise.all(Array.from(document.images).map(img=>img.decode().catch(()=>{})));});await page.screenshot({path:path.join(root,name),fullPage:true});};
+  async function signIn(email){
+    await page.getByRole('button',{name:'Sign in',exact:true}).click();
+    await page.getByLabel('Email',{exact:true}).fill(email);
+    await page.getByLabel('Password',{exact:true}).fill('ViewWorldDemo!2026');
+    await page.locator('.auth-card').getByRole('button',{name:'Sign in'}).click();
+    await page.getByRole('button',{name:'Sign out'}).waitFor();
+  }
+  async function signOut(){await page.getByRole('button',{name:'Sign out'}).click();await page.getByRole('button',{name:'Join now'}).waitFor();}
+  try{
+    await page.goto('http://127.0.0.1:8000/',{waitUntil:'networkidle'});
+    await page.locator('.photo-card').first().waitFor();
+    await screenshot('01-storefront.png');
+    await page.getByRole('button',{name:'Nature',exact:true}).click();
+    await page.getByText('Forest in morning light',{exact:true}).waitFor();
+    await page.getByRole('button',{name:'All photos',exact:true}).click();
+    await signIn('buyer@example.test');
+    await page.locator('.photo-card').first().waitFor();
+    await page.locator('.photo-card').filter({hasText:'Forest in morning light'}).getByRole('button').click();
+    await page.getByText('Added to your cart.').waitFor();
+    await page.getByRole('link',{name:'Shopping cart'}).click();
+    await page.getByRole('button',{name:'Continue to checkout'}).click();
+    await page.getByRole('button',{name:'Simulate successful payment'}).waitFor();
+    await screenshot('02-checkout.png');
+    await page.getByRole('button',{name:'Simulate successful payment'}).click();
+    await page.getByRole('button',{name:'View my licenses'}).click();
+    await page.getByRole('link',{name:'Download original'}).first().waitFor();
+    await screenshot('03-licenses.png');
+    const downloadEvent=page.waitForEvent('download');
+    await page.getByRole('link',{name:'Download original'}).first().click();
+    const download=await downloadEvent;
+    if(!download.suggestedFilename().startsWith('viewbyworld-')) throw Error('Unexpected licensed download');
+    await signOut();
+    await signIn('creator@example.test');
+    await page.getByRole('link',{name:'Studio',exact:true}).click();
+    await page.getByText('Photographer studio').waitFor();
+    const title='Browser demo upload '+Date.now();
+    await page.getByLabel('Title',{exact:true}).fill(title);
+    await page.getByLabel('Description',{exact:true}).fill('Generated image for the marketplace upload and moderation smoke test.');
+    await page.locator('select[name="category"]').selectOption({label:'Nature'});
+    await page.getByLabel('Price (INR)',{exact:true}).fill('199');
+    await page.getByLabel('Original photograph',{exact:true}).setInputFiles(path.join(__dirname,'..','backend','demo_assets','fern.jpg'));
+    await page.getByLabel('I confirm I have rights to license this image.').check();
+    await page.getByRole('button',{name:'Submit for review'}).click();
+    await page.getByText('Uploaded. Your photo is awaiting review.').waitFor();
+    await page.getByRole('heading',{name:title,exact:true}).waitFor();
+    await screenshot('04-photographer.png');
+    await signOut();
+    await signIn('admin@example.test');
+    await page.getByRole('link',{name:'Admin',exact:true}).click();
+    await page.getByText('Photo moderation').waitFor();
+    const row=page.locator('.moderation-row').filter({hasText:title});
+    await row.waitFor();
+    await screenshot('05-admin.png');
+    await row.getByRole('button',{name:'Approve',exact:true}).click();
+    await row.getByText('Alex Morgan · approved').waitFor();
+    await page.getByLabel('Review reason (required for rejection or withdrawal)').fill('Browser smoke test completed');
+    await row.getByRole('button',{name:'Withdraw',exact:true}).click();
+    await row.getByText('Alex Morgan · withdrawn').waitFor();
+    await signOut();
+    await page.setViewportSize({width:390,height:844});
+    await page.goto('http://127.0.0.1:8000/');
+    await page.locator('.photo-card').first().waitFor();
+    await screenshot('06-mobile.png');
+    if(errors.length) throw Error(errors.join('\n'));
+    fs.writeFileSync(path.join(root,'browser-smoke.txt'),'PASS: storefront, filters, buyer sign-in, cart, checkout, simulated success, license download, photographer upload, administrator approval and withdrawal, mobile layout.\n');
+    console.log('Browser smoke workflow passed; screenshots saved.');
+  } catch (error) {
+    console.error('Page errors:',errors);
+    console.error((await page.locator('body').innerText()).slice(0,2000));
+    await screenshot('failed-browser-state.png');
+    throw error;
+  } finally {await browser.close();}
+})().catch(e=>{console.error(e); process.exitCode=1});
