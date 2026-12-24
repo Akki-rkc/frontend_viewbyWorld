@@ -1,0 +1,18 @@
+# View By World web app
+
+Angular 20 client for View By World.
+
+## Local setup
+
+```powershell
+npm ci
+npm start
+```
+
+The development proxy forwards `/api` to `http://127.0.0.1:8000`.
+
+## Render static site
+
+Create a Static Site from this repository. Set the build command to `npm ci && npm run build` and the publish directory to `dist/view-by-world/browser`. Add a rewrite from `/*` to `/index.html` with status `200`.
+
+Set `VBW_API_ORIGIN` in the build environment to the backend origin, such as `https://view-by-world-api.onrender.com` (no trailing slash and no `/api` suffix). The build writes it into the public runtime config. Add this exact frontend origin to the backend's `CORS_ALLOWED_ORIGINS` and `CSRF_TRUSTED_ORIGINS` settings.

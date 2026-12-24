@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "projects": {
+    "view-by-world": {
+      "projectType": "application",
+      "root": "",
+      "sourceRoot": "src",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": {
+            "browser": "src/main.ts",
+            "index": "src/index.html",
+            "tsConfig": "tsconfig.json",
+            "styles": [
+              "src/styles.css"
+            ],
+            "assets": [
+              {
+                "glob": "**/*",
+                "input": "public"
+              }
+            ],
+            "outputPath": "dist/view-by-world"
+          }
+        },
+        "serve": {
+          "builder": "@angular/build:dev-server",
+          "options": {
+            "buildTarget": "view-by-world:build"
+          }
+        }
+      }
+    }
+  },
+  "cli": {
+    "analytics": "a27d5d9e-e24e-41ba-a1b0-e9c4b4506717"
+  }
+}
