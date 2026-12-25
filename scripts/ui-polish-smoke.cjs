@@ -30,13 +30,13 @@ async function run() {
     await page.getByLabel('Search photographs').fill('snow leopard standing in snowy mountains');
     await page.locator('.hero-search button').tap();
     await page.getByRole('heading',{name:'Search results',exact:true}).waitFor();
-    const listing=page.locator('.photo-card').first().getByRole('link',{name:'The silent summit',exact:true});
+    const listing=page.locator('.photo-card').first().getByRole('link',{name:process.env.VBW_TEST_PHOTO_TITLE,exact:true});
     await listing.waitFor();
     await listing.scrollIntoViewIfNeeded();
     const previousScroll=await page.evaluate(()=>scrollY);
     assert.ok(previousScroll>100);
     await listing.tap();
-    await page.getByRole('heading',{name:'The silent summit',exact:true}).waitFor();
+    await page.getByRole('heading',{name:process.env.VBW_TEST_PHOTO_TITLE,exact:true}).waitFor();
     await page.getByRole('link',{name:'Back to collection'}).tap();
     await page.getByRole('heading',{name:'Search results',exact:true}).waitFor();
     await page.waitForFunction(y=>Math.abs(scrollY-y)<120,previousScroll);
@@ -45,8 +45,8 @@ async function run() {
     await page.getByRole('heading',{name:'Explore photographs',exact:true}).waitFor();
     assert.equal(await page.getByLabel('Search photographs').inputValue(),'');
     log.push('PASS homepage search, clear filters and return to prior scroll position');
-    await page.goto(base+'#photo/5');
-    await page.getByRole('heading',{name:'The silent summit',exact:true}).waitFor();
+    await page.goto(base+'#photo/'+process.env.VBW_TEST_PHOTO_ID);
+    await page.getByRole('heading',{name:process.env.VBW_TEST_PHOTO_TITLE,exact:true}).waitFor();
     const purchase=page.getByRole('region',{name:'Purchase license'});
     await page.locator('.detail-image img').evaluate(img=>img.decode());
     const addButton=purchase.getByRole('button',{name:'Add to cart'});

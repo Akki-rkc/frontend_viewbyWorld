@@ -5,7 +5,7 @@ const base = 'http://127.0.0.1:8000/';
 const evidence = path.resolve(__dirname, '../evidence/responsive-audit',process.env.AUDIT_BROWSER||'chrome'); fs.mkdirSync(evidence,{recursive:true});
 const sizes = [[320,568],[390,844],[667,375],[768,1024],[1024,768],[1440,900],[1920,1080]];
 const routes = {
-  guest: ['explore','photo/5','creators','portfolio/4','discover/reverse','discover/map','discover/recommendations','discover/compare','community/competitions','community/services','creative/enhance','creative/assistant','creative/exhibition','creative/auctions','extras/settings','login','forgot'],
+  guest: ['explore',`photo/${process.env.VBW_TEST_PHOTO_ID}`,'creators',`portfolio/${process.env.VBW_TEST_CREATOR_ID}`,'discover/reverse','discover/map','discover/recommendations','discover/compare','community/competitions','community/services','creative/enhance','creative/assistant','creative/exhibition','creative/auctions','extras/settings','login','forgot'],
   buyer: ['profile','wishlist','cart','orders','licenses','community/collections','community/bookings','community/membership','community/requests','creative/galleries','creative/messages','extras/gifts','extras/affiliates','extras/fulfillment','extras/network'],
   creator: ['studio','profile','creative/copyright','creative/galleries','creative/auctions','creative/requests','extras/monitor'],
   admin: ['admin','extras/audit','extras/fulfillment']
@@ -22,15 +22,15 @@ const routes = {
    await page.goto(base);
    if(role!=='guest'){
     await page.getByRole('button',{name:'Sign in',exact:true}).click();
-    await page.getByLabel('Email',{exact:true}).fill(role+'@example.test');
-    await page.getByLabel('Password',{exact:true}).fill('ViewWorldDemo!2026');
+    await page.getByLabel('Email',{exact:true}).fill(process.env['VBW_TEST_'+role.toUpperCase()+'_EMAIL']);
+    await page.getByLabel('Password',{exact:true}).fill(process.env.VBW_TEST_PASSWORD);
     await page.locator('.auth-card').getByRole('button',{name:'Sign in'}).click();
     await page.getByRole('button',{name:'Sign out'}).waitFor();
    }
    for(const hash of hashes){
     await page.goto(base+'#'+hash);
         await page.locator('main h1, main h2').first().waitFor();
-    if(hash==='photo/5')await page.getByRole('heading',{name:'The silent summit',exact:true}).waitFor();
+    if(hash===`photo/${process.env.VBW_TEST_PHOTO_ID}`)await page.getByRole('heading',{name:process.env.VBW_TEST_PHOTO_TITLE,exact:true}).waitFor();
     if(hash==='discover/map')await page.locator('.map-pin').first().waitFor();
     if(hash==='discover/compare')await page.locator('.comparison').waitFor();
     if(hash==='creative/exhibition')await page.locator('.gallery-wall img').first().waitFor();
