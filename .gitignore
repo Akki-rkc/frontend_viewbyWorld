@@ -1,8 +1,18 @@
-node_modules/
-dist/
-.angular/
-evidence/
+# Secrets: keep only the checked-in sample configuration
 .env
 .env.*
 !.env.example
+
+# Installed dependencies and generated Angular output
+node_modules/
+dist/
+.angular/
+coverage/
+playwright-report/
+test-results/
+
+# Local logs
+*.log
 npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*

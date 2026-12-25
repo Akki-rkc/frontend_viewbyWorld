@@ -190,3 +190,4 @@ footer{max-width:none;min-height:132px;display:flex;justify-content:space-betwee
 .password-toggle svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 :host-context(.dark) .password-toggle{color:#b4c2b4}
 :host-context(.dark) .password-toggle:hover{background:#2b3b30;color:#d2e3d2}
+.email-change{margin:22px 0;padding:18px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.email-change h2{font-size:22px;margin:0 0 6px}.email-change .text-button{margin:12px 12px 0 0}

@@ -35,7 +35,9 @@ interface Portfolio {id:number;name:string;bio:string;location:string;website:st
 interface Review {id:number;name:string;rating:number;comment:string;created_at:string}
 interface Page {count:number;next:string|null;previous:string|null;results:Photo[];ai_available:boolean;ai_used:boolean;translated_query:string}
 interface PaymentOptions {razorpay:boolean;razorpay_live?:boolean;simulator:boolean}
-interface LoginChallenge {otp_required:true;email_hint:string;totp_required:boolean;expires_in:number;resend_after:number}
+interface RegistrationChallenge {otp_required:true;email_hint:string;totp_required:boolean;expires_in:number;resend_after:number;registration_required?:boolean}
+interface TotpChallenge {totp_required:true}
+interface EmailChangeChallenge {otp_required:true;email_hint:string;expires_in:number;resend_after:number}
 interface RazorpayOrder {key:string;order_id:string;amount:number;currency:string;email:string;local_order_id:number}
 interface RazorpayResult {razorpay_payment_id:string;razorpay_order_id:string;razorpay_signature:string}
 interface RazorpayCheckout {open():void;on(event:string,callback:(error:unknown)=>void):void}
@@ -49,12 +51,15 @@ export class AppComponent implements OnInit {
   photographer:Photographer={photos:[],photos_count:0,photos_next:false,sales:[],sales_count:0,sales_next:false,revenue:'0',balance:zeroBalance};
   admin:Admin={photos:[],photos_next:false,reports:[],reports_next:false,orders:[],orders_next:false,users:0}; analytics:Analytics|null=null; analyticsDays='30'; payouts:Payout[]=[]; payoutAmount='';
   q=''; category=''; sort='relevance'; min=''; max=''; orientation=''; resolutionFilter=''; colorFilter=''; searchMode='ai'; aiAvailable=false; aiUsed=false;
-  page=1; count=0; hasNext=false; loading=false; bootLoading=true; routeLoading=false; catalogLoading=false; message=''; error='';
+  page=1; count=0; hasNext=false; loading=false; bootLoading=true; routeLoading=false; catalogLoading=false;
+  private _message=''; private _error=''; private messageTimer:ReturnType<typeof setTimeout>|null=null; private errorTimer:ReturnType<typeof setTimeout>|null=null;
+  get message(){return this._message;} set message(value:string){this._message=value;this.scheduleNoticeExpiry('message');}
+  get error(){return this._error;} set error(value:string){this._error=value;this.scheduleNoticeExpiry('error');}
   dark=localStorage.getItem('vbw-dark')==='true'; previewPhoto:Photo|null=null; previewGallery:Photo[]=[];previewIndex=0; selectedLicense='standard'; rating=5; reviewComment='';
-  authMode='login'; auth={name:'',email:'',password:'',role:'customer',code:''};confirmPassword='';showPassword=false;showConfirmPassword=false;emailOtp='';loginOtpStage=false;loginOtpHint='';loginTotpRequired=false;registrationOtpStage=false;registrationOtpHint='';
+  authMode='login'; auth={name:'',email:'',password:'',role:'customer',code:''};confirmPassword='';showPassword=false;showConfirmPassword=false;emailOtp='';loginTotpStage=false;registrationOtpStage=false;registrationOtpHint='';
   resetUid=''; resetToken=''; verifyToken=''; resetPassword=''; authPassword=''; totpCode=''; totpSetup:{secret:string;qr:string}|null=null;
   uploadForm={title:'',description:'',category:'',price:'',rights:false}; uploadFile:File|null=null;
-  editing:Photo|null=null; reportReason=''; reportKind='copyright'; reviewReason=''; resolution=''; profileName=''; profileBio=''; profileLocation=''; profileWebsite='';
+  editing:Photo|null=null; reportReason=''; reportKind='copyright'; reviewReason=''; resolution=''; profileName=''; profileBio=''; profileLocation=''; profileWebsite='';newEmail='';emailChangeOtp='';emailChangeStage=false;emailChangeHint='';
   currentOrder:Order|null=null; paymentEvent=''; paymentOptions:PaymentOptions={razorpay:false,simulator:true};
   couponInput=''; coupon:{code:string;percent:number}|null=null;
   mobileMenuOpen=false;extrasSection='gifts';creativeSection='enhance';discoverySection='reverse';communitySection='collections';hubItemId='';translatedQuery='';memberDiscount=0;
@@ -79,7 +84,35 @@ export class AppComponent implements OnInit {
   post<T>(path:string,data:unknown){return firstValueFrom(this.http.post<T>('/api'+path,data));}
   patch<T>(path:string,data:unknown){return firstValueFrom(this.http.patch<T>('/api'+path,data));}
   delete(path:string){return firstValueFrom(this.http.delete('/api'+path));}
-  fail(error:unknown){const e=error as HttpErrorResponse; const payload=e?.error; this.error=typeof payload==='string'? (e.status===0?'Unable to connect to the server.':'Request failed.'):payload?Object.entries(payload).map(([k,v])=>`${k==='detail'?'':k+': '}${Array.isArray(v)?v.join(', '):v}`).join(' · '):'Something went wrong. Please try again.';}
+  private scheduleNoticeExpiry(kind:'message'|'error'){
+    const field=kind==='error'?'errorTimer':'messageTimer';
+    const current=this[field];if(current)clearTimeout(current);
+    if(!this[kind]){this[field]=null;return;}
+    this[field]=setTimeout(()=>{this[kind]='';this.changeDetector.markForCheck();},3000);
+  }
+  fail(error:unknown){
+    const e=error instanceof HttpErrorResponse?error:null;
+    if(!e){this.error=error instanceof Error&&error.message?error.message:'Something went wrong. Please try again.';return;}
+    if(e.status===0){this.error='Cannot reach the server. Check your connection and try again.';return;}
+    const payload=e.error;
+    const messages:string[]=[];
+    const collect=(value:unknown)=>{
+      if(typeof value==='string'&&value.trim()&&value.length<=300&&!/^\s*</.test(value))messages.push(value.trim());
+      else if(Array.isArray(value))value.forEach(collect);
+      else if(value&&typeof value==='object')Object.values(value as Record<string,unknown>).forEach(collect);
+    };
+    collect(payload);
+    const detail=messages.slice(0,3).join(' · ');
+    const fallback:Record<number,string>={
+      400:'Some information is invalid. Review the fields and try again.',
+      401:'Your session has expired. Please sign in again.',
+      403:'This action is not allowed right now. Refresh the page and try again.',
+      404:'The requested item could not be found.',
+      408:'The request took too long. Please try again.',
+      429:'Too many attempts. Wait a moment, then try again.'
+    };
+    this.error=detail||fallback[e.status]||(e.status>=500?'The server encountered a problem. Please try again shortly.':'Request failed. Please try again.');
+  }
   async run(task:()=>Promise<void>){this.error='';this.message='';this.loading=true;try{await task();}catch(e){this.fail(e);}finally{this.loading=false;this.changeDetector.detectChanges();}}
   notify(text:string){this.message=text;this.error='';}
   applyTheme(){document.documentElement.classList.toggle('dark',this.dark);document.documentElement.dataset['palette']=localStorage.getItem('vbw-palette')||'classic';}
@@ -131,7 +164,7 @@ export class AppComponent implements OnInit {
         if(request!==this.routeRequest)return;
         this.currentOrder=order;this.paymentEvent=crypto.randomUUID();this.paymentOptions=options;
       }
-      else if(view==='profile'&&this.user){this.profileName=this.user.name;this.profileBio=this.user.bio;this.profileLocation=this.user.location;this.profileWebsite=this.user.website;this.profileStory=this.user.story;this.profileCover=this.user.cover_photo_id;this.profilePersonalization=this.user.personalization;if(this.user.role==='photographer')this.photographer=await this.get<Photographer>('/photographer');}
+      else if(view==='profile'&&this.user){this.profileName=this.user.name;this.profileBio=this.user.bio;this.profileLocation=this.user.location;this.profileWebsite=this.user.website;this.profileStory=this.user.story;this.profileCover=this.user.cover_photo_id;this.profilePersonalization=this.user.personalization;this.newEmail=this.user.email;this.emailChangeStage=false;this.emailChangeOtp='';if(this.user.role==='photographer')this.photographer=await this.get<Photographer>('/photographer');}
       else if(view==='verify'&&id){this.verifyToken=decodeURIComponent(id);await this.post('/auth/verify',{token:this.verifyToken});this.user=await this.get<Account|null>('/auth/session');this.notify('Email verified successfully.');}
       else if(view==='reset'&&id&&token){this.resetUid=id;this.resetToken=token;}
       else if(!['login','forgot'].includes(view))this.go(this.user?'explore':'login');
@@ -191,22 +224,21 @@ export class AppComponent implements OnInit {
       if(this.registrationOtpStage)this.user=await this.post<Account>('/auth/register/verify',{email_otp:this.emailOtp});
       else{
         if(this.auth.password!==this.confirmPassword)throw new Error('Passwords do not match.');
-        const response=await this.post<Account|LoginChallenge>('/auth/register',{...this.auth,confirm_password:this.confirmPassword});
+        const response=await this.post<Account|RegistrationChallenge>('/auth/register',{...this.auth,confirm_password:this.confirmPassword});
         if('otp_required' in response){this.registrationOtpStage=true;this.registrationOtpHint=response.email_hint;this.emailOtp='';this.notify('A verification code was sent to '+response.email_hint+'.');return;}
         this.user=response;
       }
     }
     else{
-      const response=await this.post<Account|LoginChallenge>('/auth/login',{email:this.auth.email,password:this.auth.password,code:this.auth.code,email_otp:this.loginOtpStage?this.emailOtp:''});
-      if('otp_required' in response){this.loginOtpStage=true;this.loginOtpHint=response.email_hint;this.loginTotpRequired=response.totp_required;this.auth.code='';this.emailOtp='';this.notify('A sign-in code was sent to '+response.email_hint+'.');return;}
-      this.user=response;this.loginOtpStage=false;this.emailOtp='';
+      const response=await this.post<Account|TotpChallenge>('/auth/login',{email:this.auth.email,password:this.auth.password,code:this.auth.code});
+      if('totp_required' in response){this.loginTotpStage=true;this.auth.code='';this.notify('Enter the code from your authenticator app.');return;}
+      this.user=response;this.loginTotpStage=false;
     }
     this.auth.password='';this.confirmPassword='';this.auth.code='';this.emailOtp='';this.registrationOtpStage=false;await this.refreshCart();await this.refreshWishlist();await this.refreshCommunity();this.go('explore');this.notify('Welcome, '+this.user!.name+'!');
   });}
-  async resendLoginCode(){await this.run(async()=>{const result=await this.post<LoginChallenge>('/auth/login/otp/resend',{});this.loginOtpHint=result.email_hint;this.loginTotpRequired=result.totp_required;this.emailOtp='';this.notify('A new sign-in code was sent to '+result.email_hint+'.');});}
-  async resendRegistrationCode(){await this.run(async()=>{const result=await this.post<LoginChallenge>('/auth/register/otp/resend',{});this.registrationOtpHint=result.email_hint;this.emailOtp='';this.notify('A new verification code was sent to '+result.email_hint+'.');});}
-  switchAuthMode(){this.authMode=this.authMode==='login'?'register':'login';this.loginOtpStage=false;this.loginOtpHint='';this.loginTotpRequired=false;this.registrationOtpStage=false;this.registrationOtpHint='';this.emailOtp='';this.auth.code='';this.confirmPassword='';}
-  restartLogin(){this.loginOtpStage=false;this.loginOtpHint='';this.loginTotpRequired=false;this.emailOtp='';this.auth.password='';this.auth.code='';this.error='';this.message='';}
+  async resendRegistrationCode(){await this.run(async()=>{const result=await this.post<RegistrationChallenge>('/auth/register/otp/resend',{});this.registrationOtpHint=result.email_hint;this.emailOtp='';this.notify('A new verification code was sent to '+result.email_hint+'.');});}
+  switchAuthMode(){this.authMode=this.authMode==='login'?'register':'login';this.loginTotpStage=false;this.registrationOtpStage=false;this.registrationOtpHint='';this.emailOtp='';this.auth.code='';this.confirmPassword='';}
+  restartLogin(){this.loginTotpStage=false;this.auth.password='';this.auth.code='';this.error='';this.message='';}
   editRegistration(){this.registrationOtpStage=false;this.registrationOtpHint='';this.emailOtp='';this.error='';this.message='';}
   async logout(){await this.run(async()=>{await this.post('/auth/logout',{});this.user=null;this.cart={items:[],total:'0'};this.wishlistPhotos=[];this.followedIds=[];this.memberDiscount=0;this.collectionList=[];this.go('explore');});}
   async forgotPassword(){await this.run(async()=>{await this.post('/auth/reset/request',{email:this.auth.email});this.notify('If your account exists, a reset email has been requested.');});}
@@ -255,6 +287,9 @@ export class AppComponent implements OnInit {
   async resolve(id:number){await this.run(async()=>{await this.post('/reports/'+id+'/resolve',{resolution:this.resolution});this.resolution='';await this.refreshAdmin();this.notify('Report resolved.');});}
   async reviewPayout(id:number,decision:string){await this.run(async()=>{await this.post('/payouts/'+id+'/review',{decision});await this.loadAnalytics();this.notify('Simulated payout decision recorded.');});}
   async saveProfile(){await this.run(async()=>{this.user=await this.patch<Account>('/profile',{name:this.profileName,bio:this.profileBio,location:this.profileLocation,website:this.profileWebsite,story:this.profileStory,cover_photo_id:this.profileCover,personalization:this.profilePersonalization});this.notify('Profile saved.');});}
+  async requestEmailChange(){await this.run(async()=>{const result=await this.post<EmailChangeChallenge>('/auth/email/change/request',{email:this.newEmail});this.emailChangeStage=true;this.emailChangeHint=result.email_hint;this.emailChangeOtp='';this.notify('Verification code sent to '+result.email_hint+'.');});}
+  async resendEmailChange(){await this.run(async()=>{const result=await this.post<EmailChangeChallenge>('/auth/email/change/resend',{});this.emailChangeHint=result.email_hint;this.emailChangeOtp='';this.notify('A new verification code was sent to '+result.email_hint+'.');});}
+  async verifyEmailChange(){await this.run(async()=>{const result=await this.post<{detail:string;user:{email:string;email_verified:boolean}}>('/auth/email/change/verify',{email_otp:this.emailChangeOtp});if(this.user){this.user={...this.user,email:result.user.email,email_verified:result.user.email_verified};}this.newEmail=result.user.email;this.emailChangeOtp='';this.emailChangeStage=false;this.notify(result.detail);});}
   async askVerification(){await this.run(async()=>{await this.post('/creator-verification/request',{note:this.verificationNote});this.user=await this.get<Account>('/auth/session');this.verificationNote='';this.notify('Profile review requested.');});}
   async decideVerification(id:number,decision:string){await this.run(async()=>{await this.post('/creator-verification/'+id+'/decision',{decision,note:this.adminNote||'Profile information reviewed in the academic demo.'});await this.refreshAdmin();this.notify('Creator review saved.');});}
   async resolveRisk(id:number){await this.run(async()=>{await this.post('/risk-events/'+id+'/resolve',{note:this.adminNote||'Reviewed demonstration transaction.'});await this.refreshAdmin();this.notify('Risk event reviewed.');});}
