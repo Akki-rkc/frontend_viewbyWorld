@@ -51,7 +51,7 @@ export class AppComponent implements OnInit {
   photographer:Photographer={photos:[],photos_count:0,photos_next:false,sales:[],sales_count:0,sales_next:false,revenue:'0',balance:zeroBalance};
   admin:Admin={photos:[],photos_next:false,reports:[],reports_next:false,orders:[],orders_next:false,users:0}; analytics:Analytics|null=null; analyticsDays='30'; payouts:Payout[]=[]; payoutAmount='';
   q=''; category=''; sort='relevance'; min=''; max=''; orientation=''; resolutionFilter=''; colorFilter=''; searchMode='ai'; aiAvailable=false; aiUsed=false;
-  page=1; count=0; hasNext=false; loading=false; bootLoading=true; routeLoading=false; catalogLoading=false;
+  page=1; count=0; hasNext=false; loading=false; bootLoading=true; routeLoading=false; catalogLoading=false; catalogError='';
   private _message=''; private _error=''; private messageTimer:ReturnType<typeof setTimeout>|null=null; private errorTimer:ReturnType<typeof setTimeout>|null=null;
   get message(){return this._message;} set message(value:string){this._message=value;this.scheduleNoticeExpiry('message');}
   get error(){return this._error;} set error(value:string){this._error=value;this.scheduleNoticeExpiry('error');}
@@ -173,9 +173,10 @@ export class AppComponent implements OnInit {
     }catch(e){this.fail(e);}finally{if(request===this.routeRequest)this.routeLoading=false;this.changeDetector.detectChanges();}
   }
   go(view:string){if(location.hash==='#'+view){void this.readHash();}else location.hash=view;window.scrollTo({top:0,behavior:'instant'});}
+  joinAsPhotographer(){this.authMode='register';this.auth.role='photographer';this.go('login');}
   async loadCatalog(){
     const version=++this.catalogRequest;let params=new HttpParams().set('page',this.page).set('sort',this.sort).set('mode',this.searchMode);
-    this.catalogLoading=true;
+    this.catalogLoading=true;this.catalogError='';
     const filters:Record<string,string>={q:this.q.trim(),category:this.category,min_price:this.min,max_price:this.max,orientation:this.orientation,resolution:this.resolutionFilter,color:this.colorFilter};
     for(const [key,value] of Object.entries(filters))if(value)params=params.set(key,value);
     try{const result=await this.get<Page>('/photos',params);if(version!==this.catalogRequest)return;this.photos=result.results;this.count=result.count;this.hasNext=!!result.next;this.aiAvailable=result.ai_available;this.aiUsed=result.ai_used;this.translatedQuery=result.translated_query;
@@ -187,8 +188,9 @@ export class AppComponent implements OnInit {
         filters['max_price']&&'Up to '+this.money(filters['max_price']),
       ].filter((value):value is string=>!!value);
       this.error='';}
-    catch(e){if(version===this.catalogRequest)this.fail(e);}finally{if(version===this.catalogRequest)this.catalogLoading=false;this.changeDetector.detectChanges();}
+    catch(e){if(version===this.catalogRequest){this.catalogError='We could not load the photo collection. Check your connection and retry.';this.fail(e);}}finally{if(version===this.catalogRequest)this.catalogLoading=false;this.changeDetector.detectChanges();}
   }
+  retryCatalog(){this.error='';void this.loadCatalog();}
   scrollToSection(id:string){
     const section=document.getElementById(id);
     section?.focus({preventScroll:true});

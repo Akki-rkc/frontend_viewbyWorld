@@ -19,4 +19,6 @@ Set `VBW_API_ORIGIN` in the build environment to the backend origin, such as `ht
 
 Success and error notices dismiss automatically after three seconds and can be closed sooner with the visible close button. API errors show a useful server validation message when available and use a clear fallback for connection, session, permission, missing-item, rate-limit and server failures. The API interceptor now bootstraps a missing CSRF token and refreshes/retries a request once when Django specifically rejects a stale or missing CSRF token.
 
+The Explore catalog shows animated skeleton cards while its request is pending. A failed catalog request has an inline Retry action that remains available after the short-lived toast closes. Empty results distinguish an active search/filter with no matches from a catalog with no approved photos; photographers can open Studio, and signed-out creators can start photographer registration. Render Free can still take 50 seconds or more to wake a sleeping backend, so the initial skeleton may remain visible during that platform delay.
+
 The wider production status and recommended next improvements are in the [backend production roadmap](https://github.com/Akki-rkc/backend_viewbyWorld/blob/main/docs/PRODUCTION_ROADMAP.md).
