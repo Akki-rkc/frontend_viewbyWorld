@@ -79,11 +79,12 @@ export class AppComponent implements OnInit {
     try{const [user,categories]=await Promise.all([this.get<Account|null>('/auth/session'),this.get<Category[]>('/categories')]);this.user=user;this.categories=categories;if(this.user)await Promise.all([this.refreshCart(),this.refreshWishlist(),this.refreshCommunity()]);}catch(e){this.fail(e);}finally{this.bootLoading=false;this.changeDetector.detectChanges();}
     await this.readHash();
   }
-  get<T>(path:string,params?:HttpParams){return firstValueFrom(this.http.get<T>('/api'+path,{params}));}
+  private clearRecoveredNetworkError(){if(this.error==='Cannot reach the server. Check your connection and try again.')this.error='';}
+  async get<T>(path:string,params?:HttpParams){const result=await firstValueFrom(this.http.get<T>('/api'+path,{params}));this.clearRecoveredNetworkError();return result;}
   apiUrl(path:string){return apiUrl(path);}
-  post<T>(path:string,data:unknown){return firstValueFrom(this.http.post<T>('/api'+path,data));}
-  patch<T>(path:string,data:unknown){return firstValueFrom(this.http.patch<T>('/api'+path,data));}
-  delete(path:string){return firstValueFrom(this.http.delete('/api'+path));}
+  async post<T>(path:string,data:unknown){const result=await firstValueFrom(this.http.post<T>('/api'+path,data));this.clearRecoveredNetworkError();return result;}
+  async patch<T>(path:string,data:unknown){const result=await firstValueFrom(this.http.patch<T>('/api'+path,data));this.clearRecoveredNetworkError();return result;}
+  async delete(path:string){const result=await firstValueFrom(this.http.delete('/api'+path));this.clearRecoveredNetworkError();return result;}
   private scheduleNoticeExpiry(kind:'message'|'error'){
     const field=kind==='error'?'errorTimer':'messageTimer';
     const current=this[field];if(current)clearTimeout(current);
