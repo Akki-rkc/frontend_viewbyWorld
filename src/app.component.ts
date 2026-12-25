@@ -111,7 +111,9 @@ export class AppComponent implements OnInit {
       408:'The request took too long. Please try again.',
       429:'Too many attempts. Wait a moment, then try again.'
     };
-    this.error=detail||fallback[e.status]||(e.status>=500?'The server encountered a problem. Please try again shortly.':'Request failed. Please try again.');
+    const message=detail||fallback[e.status]||(e.status>=500?'The server encountered a problem. Please try again shortly.':'Request failed. Please try again.');
+    const requestId=e.status>=500?e.headers.get('X-Request-ID'):null;
+    this.error=requestId?`${message} (Reference: ${requestId})`:message;
   }
   async run(task:()=>Promise<void>){this.error='';this.message='';this.loading=true;try{await task();}catch(e){this.fail(e);}finally{this.loading=false;this.changeDetector.detectChanges();}}
   notify(text:string){this.message=text;this.error='';}
